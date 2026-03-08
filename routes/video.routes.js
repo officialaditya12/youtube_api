@@ -212,8 +212,8 @@ router.post("/like",checkAuth,async(req,res)=>{
         const {videoId} = req.body;
 
         await video.findByIdAndUpdate(videoId,{
-            $addToSet:{likes:req.user._id},
-            $pull:{dislikes:req.user._id}, // Remove from dislikes if previously disliked
+            $addToSet:{likedBy:req.user._id},
+            $pull:{dislikedBy:req.user._id}, // Remove from dislikes if previously disliked
         });
         res.status(200).json({error:"Something went wrong"})
     }catch(error){
@@ -228,8 +228,8 @@ router.post("/dislike",checkAuth,async(req,res)=>{
         const {videoId} = req.body;
         
         await Video.findByIdAndUpdate(videoId,{
-            $addToSet:{dislikes:req.user._id},
-            $pull:{likes:req.user._id}, //remove from likes if previously liked
+            $addToSet:{dislikedBy:req.user._id},
+            $pull:{likedBy:req.user._id}, //remove from likes if previously liked
         })
         res.status(200).json({
             message:"Dislikes the video"

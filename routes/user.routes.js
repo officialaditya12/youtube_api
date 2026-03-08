@@ -5,6 +5,7 @@ import User from "../models/user.model.js";
 import cloudinary from "../config/cloudinary.js";
 import jwt from "jsonwebtoken";
 import { subscribe } from "diagnostics_channel";
+import { checkAuth } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
@@ -92,4 +93,56 @@ router.post("/login",async(req,res)=>{
     }
 })
 
+router.post('/update-profile',checkAuth,async(req,res)=>{
+    try{
+        const {channelName,phone} = req.body;
+        let updateData = {channelName,phone}
+
+        if (req.files && req.files.logo){
+            const uploadedImage = await cloudinary.uploader.upload(req.files.logo.tempFilePath);
+            updateData.logoUrl = uploadedImage.secure_url;
+            updateData.logoId = uploadedImage.public_id
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(req.user._id, updateData , {new:true})
+        res.status(200).json({
+            message:"profile updated successfully",updatedUser
+        })
+    }catch(error){
+        console.error(error)
+        res.status(500).json({
+            error:"something went wrong",
+            message:error.message
+        })
+    }
+})
+
+router.post("/subscribe",checkAuth,async(req,res)=>{
+    try{
+        const {channelId} = req.body; //*userId = currentUser , channelId = user to subscribe (channel)
+        if(req.user._id === channelId){
+            return res.status(400).json({error:"You cannot subscribe to yourself"})
+        }
+        
+        const currentUser = await User.findByIdAndUpdate(req.user._id,{
+            $addToSet:{subscribedChannels:channelId}
+        })
+
+        const subscribedUser = await User.findByIdAndUpdate(channelId,{
+            $inc:{subscribers:1}
+        })
+
+        res.status(200).json({
+            message:"subscribed successfully",
+            currentUser,
+            subscribedUser
+        })
+    }catch(error){
+        console.error(error)
+        res.status(500).json({
+            error: "something went wrong",
+            message:error.message
+        })
+    }
+})
 export default router;
