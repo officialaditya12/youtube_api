@@ -8,17 +8,17 @@ const router = express.Router();
 
 router.post("/new",checkAuth,async(req,res)=>{
     try{
-        const {video_Id,commentText} = req.body;
+        const {video_id,commentText} = req.body;
 
-        if(!video_Id || !commentText){
+        if(!video_id || !commentText){
             return res.status(400).json({error:"Video ID and Comment Text are required"})
         }
 
         const newComment = new Comment({
             _id:new mongoose.Types.ObjectId(),
-            video_Id,
+            video_id,
             commentText,
-            user_id:req.user._id
+            user_id:req.user._id  //Extracted from token
         })
 
         await newComment.save();
@@ -28,9 +28,9 @@ router.post("/new",checkAuth,async(req,res)=>{
             comment:newComment
         })
     }catch(error){
-        console.error(error)
+        console.error("Error added successfully",error)
         res.status(500).json({
-            error:"something went wrong",
+            error:"Internal server error",
             message:error.message
         })
     }
@@ -52,7 +52,7 @@ router.delete("/:commentId",checkAuth,async(req,res)=>{
             })
         }
 
-        await comment.findByIdAndUpdate(commentId);
+        await Comment.findByIdAndUpdate(commentId);
         res.status(200).json({
             message:"Comment Deleted Successfully"
         })
@@ -60,7 +60,7 @@ router.delete("/:commentId",checkAuth,async(req,res)=>{
     }catch(error){
         console.error(error)
         res.status(500).json({
-            error:"something went wrong",
+            error:"Internal Server error",
             message:error.message
         })
     }
@@ -79,9 +79,9 @@ router.put("/:commentId",checkAuth,async(req,res)=>{
             })
         }
 
-        if(comment.user_id.toString() !== req.user._id){
+        if(comment.user_id.toString() !== req.user._id.toString()){
             return res.status(403).json({
-                error: "Unauthorized to delete this comment"
+                error: "Unauthorized to edit this comment"
             })
         }
 
@@ -90,12 +90,12 @@ router.put("/:commentId",checkAuth,async(req,res)=>{
         
         res.status(200).json({
             message:"Comment updated Successfully",comment
-    })
+    });
 
     }catch(error){
         console.error(error)
         res.status(500).json({
-            error:"something went wrong",
+            error:"Internal server error",
             message:error.message
         })
     }
@@ -105,7 +105,7 @@ router.get("/comment/:videoId",checkAuth,async(req,res)=>{
     try{
         const {videoId} = req.params;
         
-        const comments = await Comment.find({video_id:videoId}).populate("user_id","channelName logoUrl").sort({createdAt:-1})
+        const comments = await Comment.find({video_id:videoId}).populate("user_id","channelName logoUrl").sort({createdAt:-1}) //populate this 
 
         res.status(200).json({comments})
     }catch(error){

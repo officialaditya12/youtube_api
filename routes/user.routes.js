@@ -4,7 +4,6 @@ import mongoose from "mongoose";
 import User from "../models/user.model.js";
 import cloudinary from "../config/cloudinary.js";
 import jwt from "jsonwebtoken";
-import { subscribe } from "diagnostics_channel";
 import { checkAuth } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
@@ -12,24 +11,53 @@ const router = express.Router();
 
 router.post("/signup",async(req,res)=>{
     try{
-        const hashedPassword = await bcrypt.hash(req.body.password , 10);
+
+        const { email, password, channelName, phone } = req.body;
+
+        //Validation
+        if(!email || !password || !channelName || !phone){
+            return res.status(400).json({
+                error:"All fields are required"
+            });
+        }
+
+        //Password length validation
+        if(password.length < 6){
+            return res.status(400).json({
+                error:"Password must be at least 6 characters"
+            });
+        }
+
+        //Check if image exists
+        if(!req.files || !req.files.logoUrl){
+            return res.status(400).json({
+                error:"Logo image is required"
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password , 10);
         console.log(hashedPassword)
+
         const uploadImage = await cloudinary.uploader.upload(
             req.files.logoUrl.tempFilePath
         );
+
         const newUser = new User({
             _id:new mongoose.Types.ObjectId(),
-            email:req.body.email,
+            email,
             password:hashedPassword,
-            channelName:req.body.channelName,
-            phone:req.body.phone,
+            channelName,
+            phone,
             logoUrl:uploadImage.secure_url,
             logoId:uploadImage.public_id,
         })
+
         let user = await newUser.save();
+
         res.status(201).json({
             user
         })
+
     }catch(error){
         console.log(error)
         res.status(500).json({
@@ -37,8 +65,6 @@ router.post("/signup",async(req,res)=>{
             message:error.message
         })
     }
-    
-
 });
 
 router.post("/login",async(req,res)=>{
@@ -70,7 +96,7 @@ router.post("/login",async(req,res)=>{
             phone:existingUser.phone,
             logoId:existingUser.logoId,
 
-        },process.env.JWT_TOKEN,{expiresIn:"10"})
+        },process.env.JWT_TOKEN,{expiresIn:"10h"})
 
         res.status(200).json({
             _id:existingUser._id,
